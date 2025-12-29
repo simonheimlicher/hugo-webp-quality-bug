@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ .Title }}</title>
+</head>
+<body>
+  <h1>WebP Quality Bug Reproduction</h1>
+
+  {{ $src := resources.Get "images/test.jpg" }}
+
+  <h2>Original Image</h2>
+  <p>
+    Format: {{ $src.MediaType.SubType }}<br>
+    Dimensions: {{ $src.Width }}x{{ $src.Height }}<br>
+    Size: {{ len $src.Content }} bytes ({{ div (len $src.Content) 1024 }} KB)
+  </p>
+
+  <h2>Resized to 768x WebP at different quality levels</h2>
+
+  {{ range $q := slice 1 10 25 50 75 }}
+    {{ $resized := $src.Resize (printf "768x webp q%d" $q) }}
+    {{ $bytes := len $resized.Content }}
+    {{ $kb := div (float $bytes) 1024.0 }}
+    {{ $mp := div (mul (float $resized.Width) (float $resized.Height)) 1000000.0 }}
+    {{ $kbPerMP := div $kb $mp }}
+    <h3>Quality {{ $q }}</h3>
+    <p>
+      Dimensions: {{ $resized.Width }}x{{ $resized.Height }}<br>
+      Size: {{ $bytes }} bytes ({{ printf "%.1f" $kb }} KB)<br>
+      Megapixels: {{ printf "%.3f" $mp }}<br>
+      <strong>KB per Megapixel: {{ printf "%.1f" $kbPerMP }}</strong><br>
+      URL: <a href="{{ $resized.RelPermalink }}">{{ $resized.RelPermalink }}</a>
+    </p>
+    <img src="{{ $resized.RelPermalink }}" alt="Quality {{ $q }}" style="max-width: 300px;">
+  {{ end }}
+
+  <h2>Expected behavior</h2>
+  <p>
+    At quality=1, the WebP file should be much smaller. Using the standalone 
+    <code>cwebp</code> command with the same image produces:
+  </p>
+  <pre>
+cwebp -q 1 -resize 768 512 test.jpg -o test_q1.webp
+# Result: ~5-6 KB (about 15 KB/MP)
+  </pre>
+  <p>
+    However, Hugo 0.153.x produces files that are approximately 9x larger at quality=1.
+  </p>
+
+  <h2>Hugo Version</h2>
+  <pre>{{ hugo.Version }}</pre>
+
+  {{ .Content }}
+</body>
+</html>
